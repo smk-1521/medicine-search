@@ -10,6 +10,9 @@ const US_NAMES: Record<string, string> = {
   pethidine: "meperidine",
   rifampicin: "rifampin",
   thyroxine: "levothyroxine",
+  // Indian brand names
+  crocin: "acetaminophen",
+  dolo: "acetaminophen",
 };
 
 /** The search text with Indian names swapped for US ones. Null if none matched. */
@@ -18,6 +21,8 @@ export function toUsName(text: string): string | null {
   const result = text
     .trim()
     .toLowerCase()
+    // "Dolo 650": the strength is not part of any US label name.
+    .replace(/\b(crocin|dolo)\b[\s-]*\d+(\s*mg)?\b/g, "$1")
     .replace(/[a-z0-9]+/g, (word) => {
       if (!Object.hasOwn(US_NAMES, word)) return word;
       changed = true;

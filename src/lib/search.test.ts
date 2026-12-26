@@ -7,6 +7,12 @@ test("toUsName maps Indian names to US names", () => {
   assert.equal(toUsName(" salbutamol "), "albuterol");
 });
 
+test("toUsName maps Indian brand names, with or without strength", () => {
+  for (const text of ["Crocin", "Dolo", "Dolo 650", "dolo-650", "Crocin 500 mg"]) {
+    assert.equal(toUsName(text), "acetaminophen");
+  }
+});
+
 test("toUsName replaces only the mapped words", () => {
   assert.equal(toUsName("paracetamol caffeine"), "acetaminophen caffeine");
 });
