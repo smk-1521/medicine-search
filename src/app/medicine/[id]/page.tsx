@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { fetchLabels } from "@/lib/fetch-labels";
 import {
   buildIdSearch,
@@ -8,6 +9,7 @@ import {
   labelName,
   type DrugLabel,
 } from "@/lib/openfda";
+import { parsePage, resultsHref } from "@/lib/search";
 
 export const metadata: Metadata = { title: "Medicine details" };
 
@@ -23,6 +25,7 @@ const SECTIONS = [
 
 export default async function MedicinePage({
   params,
+  searchParams,
 }: PageProps<"/medicine/[id]">) {
   const { id } = await params;
   const search = buildIdSearch(id);
@@ -41,9 +44,9 @@ export default async function MedicinePage({
 
   return (
     <article>
-      <Link href="/" className="back">
-        ← New search
-      </Link>
+      <Suspense fallback={<NewSearchLink />}>
+        <BackLink searchParams={searchParams} />
+      </Suspense>
       <h1>{labelName(label)}</h1>
       <dl>
         {facts.map(([name, value]) => (
@@ -67,5 +70,28 @@ export default async function MedicinePage({
         );
       })}
     </article>
+  );
+}
+
+function NewSearchLink() {
+  return (
+    <Link href="/" className="back">
+      ← New search
+    </Link>
+  );
+}
+
+/** Returns to the results the visitor came from, if the URL says which. */
+async function BackLink({
+  searchParams,
+}: Pick<PageProps<"/medicine/[id]">, "searchParams">) {
+  const { q, page } = await searchParams;
+  const query = (Array.isArray(q) ? q[0] : q)?.trim();
+  if (!query) return <NewSearchLink />;
+
+  return (
+    <Link href={resultsHref(query, parsePage(page))} className="back">
+      ← Back to results
+    </Link>
   );
 }

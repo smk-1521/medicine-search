@@ -5,6 +5,12 @@ import { ErrorMessage } from "@/components/error-message";
 import { Loading } from "@/components/loading";
 import { fetchLabels } from "@/lib/fetch-labels";
 import { buildNameSearch, labelName } from "@/lib/openfda";
+import {
+  parsePage,
+  resultsHref,
+  resultSummary,
+  toUsName,
+} from "@/lib/search";
 
 const LIMIT = 12;
 
@@ -23,7 +29,8 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 async function Search({
   searchParams,
 }: Pick<PageProps<"/">, "searchParams">) {
-  const { q } = await searchParams;
+  const { q, page: pageParam } = await searchParams;
+  const page = parsePage(pageParam);
   const query = (Array.isArray(q) ? q[0] : q)?.trim() ?? "";
 
   return (
@@ -46,9 +53,9 @@ async function Search({
       </Form>
       {query && (
         // The key resets the error and loading states for each new search.
-        <ErrorMessage key={query}>
+        <ErrorMessage key={`${query}:${page}`}>
           <Suspense fallback={<Loading text="Searching medicines…" />}>
-            <Results query={query} />
+            <Results query={query} page={page} />
           </Suspense>
         </ErrorMessage>
       )}
@@ -56,30 +63,52 @@ async function Search({
   );
 }
 
-async function Results({ query }: { query: string }) {
-  const search = buildNameSearch(query);
+async function Results({ query, page }: { query: string; page: number }) {
+  const usName = toUsName(query);
+  const search = buildNameSearch(usName ?? query);
   const { total, labels } = search
-    ? await fetchLabels(search, LIMIT)
+    ? await fetchLabels(search, LIMIT, (page - 1) * LIMIT)
     : { total: 0, labels: [] };
+
+  const note = usName && (
+    <p role="status">
+      Showing results for <strong>{usName}</strong>
+    </p>
+  );
 
   if (labels.length === 0) {
     return (
-      <p className="message" role="status">
-        No medicines found for “{query}”. Check the spelling or try the generic
-        name.
-      </p>
+      <>
+        {note}
+        {page > 1 ? (
+          <p className="message" role="status">
+            There is no page {page}.{" "}
+            <Link href={resultsHref(query, 1)}>Go to the first page</Link>
+          </p>
+        ) : (
+          <p className="message" role="status">
+            No medicines found for “{query}”. Check the spelling or try the
+            generic name.
+          </p>
+        )}
+      </>
     );
   }
 
+  // Carried to the details page, so its back link can return here.
+  const from = resultsHref(query, page).slice(1);
+  const hasNext = page * LIMIT < total;
+
   return (
     <section>
+      {note}
       <p className="muted" role="status">
-        Showing {labels.length} of {total.toLocaleString("en-US")} labels
+        {resultSummary(total, labels.length, page, LIMIT)}
       </p>
       <ul className="results">
         {labels.map((label) => (
           <li key={label.set_id}>
-            <Link href={`/medicine/${label.set_id}`}>
+            <Link href={`/medicine/${label.set_id}${from}`}>
               <strong>{labelName(label)}</strong>
               <span>{label.openfda?.generic_name?.join(", ")}</span>
               <span className="muted">
@@ -89,6 +118,19 @@ async function Results({ query }: { query: string }) {
           </li>
         ))}
       </ul>
+      {(page > 1 || hasNext) && (
+        <nav className="pages" aria-label="Result pages">
+          {page > 1 && (
+            <Link href={resultsHref(query, page - 1)}>← Previous</Link>
+          )}
+          <span className="muted">Page {page}</span>
+          {hasNext && (
+            <Link href={resultsHref(query, page + 1)} className="next">
+              Next →
+            </Link>
+          )}
+        </nav>
+      )}
     </section>
   );
 }

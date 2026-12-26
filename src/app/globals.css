@@ -136,6 +136,17 @@ button {
   text-decoration: underline;
 }
 
+.pages {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.pages .next {
+  margin-left: auto;
+}
+
 .loading {
   padding-block: 1.5rem;
   color: var(--muted);

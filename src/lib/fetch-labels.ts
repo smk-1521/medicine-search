@@ -7,11 +7,16 @@ const API_URL = "https://api.fda.gov/drug/label.json";
 export async function fetchLabels(
   search: string,
   limit: number,
+  skip = 0,
 ): Promise<LabelResult> {
   "use cache";
   cacheLife("hours");
 
-  const params = new URLSearchParams({ search, limit: String(limit) });
+  const params = new URLSearchParams({
+    search,
+    limit: String(limit),
+    skip: String(skip),
+  });
   const res = await fetch(`${API_URL}?${params}`, {
     signal: AbortSignal.timeout(10_000),
   });
